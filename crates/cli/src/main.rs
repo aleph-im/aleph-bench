@@ -23,6 +23,15 @@ struct Cli {
 #[derive(Subcommand)]
 enum Cmd {
     Run(RunArgs),
+    Report(ReportArgs),
+}
+
+#[derive(clap::Parser)]
+struct ReportArgs {
+    #[arg(long)]
+    history: std::path::PathBuf,
+    #[arg(long)]
+    html_out: std::path::PathBuf,
 }
 
 #[derive(Parser)]
@@ -56,6 +65,12 @@ async fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     match cli.cmd {
         Cmd::Run(args) => run(args).await,
+        Cmd::Report(args) => {
+            let history = aleph_bench_report::load_history(&args.history)?;
+            std::fs::write(&args.html_out, aleph_bench_report::render_html(&history))?;
+            println!("wrote {}", args.html_out.display());
+            Ok(())
+        }
     }
 }
 

@@ -11,6 +11,7 @@ path = "src/main.rs"
 [dependencies]
 aleph-bench-harness = { path = "../harness" }
 aleph-bench-orchestrator = { path = "../orchestrator" }
+aleph-bench-report = { path = "../report" }
 aleph-bench-scenarios = { path = "../scenarios" }
 aleph-bench-client = { path = "../client" }
 clap.workspace = true

@@ -18,6 +18,7 @@ dependencies = [
  "aleph-bench-client",
  "aleph-bench-harness",
  "aleph-bench-orchestrator",
+ "aleph-bench-report",
  "aleph-bench-scenarios",
  "aleph-bench-testfake",
  "anyhow",
@@ -67,6 +68,15 @@ dependencies = [
  "anyhow",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "aleph-bench-report"
+version = "0.1.0"
+dependencies = [
+ "aleph-bench-harness",
+ "anyhow",
+ "serde_json",
 ]
 
 [[package]]
