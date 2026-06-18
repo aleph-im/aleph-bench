@@ -279,7 +279,7 @@ impl Supervisor for FakeSupervisor {
 pub struct FakeHandle {
     task: JoinHandle<()>,
     pub socket: PathBuf,
-    _tmp: tempdir::TempDir,
+    _tmp: tempfile::TempDir,
 }
 
 impl Drop for FakeHandle {
@@ -291,7 +291,7 @@ impl Drop for FakeHandle {
 /// Spawn the fake on a fresh temp UDS. Returns a handle that stops the server
 /// when dropped.
 pub async fn spawn_uds(fake: FakeSupervisor) -> anyhow::Result<FakeHandle> {
-    let tmp = tempdir::TempDir::new("aleph-bench-fake")?;
+    let tmp = tempfile::tempdir()?;
     let socket = tmp.path().join("supervisor.sock");
     let listener = UnixListener::bind(&socket)?;
     let stream = tokio_stream::wrappers::UnixListenerStream::new(listener);

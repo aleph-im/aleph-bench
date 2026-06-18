@@ -90,13 +90,27 @@ pub async fn run_scenario(scn: &mut (dyn Scenario + Send), ctx: &Ctx, cfg: &RunC
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
     use super::*;
 
     // A scenario with no gRPC dependency: it fails the first `fail_first` runs,
     // then emits a constant sample. Lets us test engine accounting deterministically.
+    // `teardown_count` is incremented on every teardown call so tests can verify
+    // teardown-always-runs guarantees.
     struct FakeScenario {
         fail_first: u32,
         seen: u32,
+        teardown_count: Arc<AtomicUsize>,
+    }
+
+    impl FakeScenario {
+        fn new(fail_first: u32) -> (Self, Arc<AtomicUsize>) {
+            let counter = Arc::new(AtomicUsize::new(0));
+            let scn = FakeScenario { fail_first, seen: 0, teardown_count: Arc::clone(&counter) };
+            (scn, counter)
+        }
     }
 
     #[async_trait]
@@ -111,12 +125,16 @@ mod tests {
             }
             Ok(vec![("latency".to_string(), 10.0)])
         }
+        async fn teardown(&mut self, _ctx: &Ctx) -> anyhow::Result<()> {
+            self.teardown_count.fetch_add(1, Ordering::Relaxed);
+            Ok(())
+        }
     }
 
     #[tokio::test]
     async fn counts_failures_and_aggregates() {
         // warmup=0 so `seen` maps directly to measured reps.
-        let mut scn = FakeScenario { fail_first: 1, seen: 0 };
+        let (mut scn, _) = FakeScenario::new(1);
         let cfg = RunCfg { warmup: 0, reps: 4, max_failure_ratio: 0.5 };
         let ctx = test_ctx().await;
         let res = run_scenario(&mut scn, &ctx, &cfg).await;
@@ -130,12 +148,33 @@ mod tests {
 
     #[tokio::test]
     async fn too_many_failures_is_invalid() {
-        let mut scn = FakeScenario { fail_first: 3, seen: 0 };
+        let (mut scn, _) = FakeScenario::new(3);
         let cfg = RunCfg { warmup: 0, reps: 4, max_failure_ratio: 0.5 };
         let ctx = test_ctx().await;
         let res = run_scenario(&mut scn, &ctx, &cfg).await;
         assert_eq!(res.failures, 3); // 3/4 = 0.75 > 0.5
         assert_eq!(res.status, ScenarioStatus::Invalid);
+    }
+
+    #[tokio::test]
+    async fn all_failures_is_failed_with_no_metrics() {
+        let (mut scn, _) = FakeScenario::new(4);
+        let cfg = RunCfg { warmup: 0, reps: 4, max_failure_ratio: 0.5 };
+        let ctx = test_ctx().await;
+        let res = run_scenario(&mut scn, &ctx, &cfg).await;
+        assert_eq!(res.failures, 4);
+        assert_eq!(res.status, ScenarioStatus::Failed);
+        assert!(res.metrics.is_empty());
+    }
+
+    #[tokio::test]
+    async fn teardown_runs_even_when_rep_fails() {
+        // All 3 reps fail; teardown must still be called once per rep.
+        let (mut scn, teardown_count) = FakeScenario::new(3);
+        let cfg = RunCfg { warmup: 0, reps: 3, max_failure_ratio: 0.5 };
+        let ctx = test_ctx().await;
+        let _res = run_scenario(&mut scn, &ctx, &cfg).await;
+        assert_eq!(teardown_count.load(Ordering::Relaxed), 3);
     }
 
     // A Ctx whose client is connected to an in-process fake supervisor. Defined
