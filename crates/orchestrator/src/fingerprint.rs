@@ -29,6 +29,12 @@ pub fn parse_smt(active: &str) -> String {
     }
 }
 
+/// True only when the SEV-SNP CPU flag is present. Legacy SEV (without SNP)
+/// must NOT set this: the field gates confidential-VM compatibility.
+pub fn parse_sev_snp(cpuinfo: &str) -> bool {
+    cpuinfo.contains("sev_snp")
+}
+
 fn read(path: &str) -> String {
     fs::read_to_string(path).unwrap_or_default()
 }
@@ -46,7 +52,7 @@ pub fn capture() -> HostFingerprint {
         locked_mhz: None,
         smt: parse_smt(&read("/sys/devices/system/cpu/smt/active")),
         turbo: "unknown".to_string(),
-        sev_snp: cpuinfo.contains("sev_snp") || cpuinfo.contains("sev"),
+        sev_snp: parse_sev_snp(&cpuinfo),
         isolcpus: read("/sys/devices/system/cpu/isolated").trim().to_string(),
         numa_balancing: parse_numa_balancing(&read("/proc/sys/kernel/numa_balancing")),
         thp: read("/sys/kernel/mm/transparent_hugepage/enabled").trim().to_string(),
@@ -71,5 +77,11 @@ mod tests {
         assert_eq!(parse_smt("1\n"), "on");
         assert!(!parse_numa_balancing("0\n"));
         assert!(parse_numa_balancing("1\n"));
+    }
+
+    #[test]
+    fn sev_snp_requires_snp_flag_not_legacy_sev() {
+        assert!(!parse_sev_snp("flags\t: fpu vme sev\n"));   // legacy SEV only -> false
+        assert!(parse_sev_snp("flags\t: fpu vme sev sev_snp\n")); // SNP present -> true
     }
 }
