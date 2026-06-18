@@ -1,5 +1,6 @@
-//! The regression rule: flag only when the worsening beats both a relative
-//! floor and a noise floor (k * MAD), so run-to-run noise does not cry wolf.
+//! The regression rule: flag only when the worsening exceeds the larger of the
+//! two floors (max(relative, noise)), where noise = k * MAD, so run-to-run
+//! noise does not cry wolf.
 
 pub struct Threshold {
     pub pct: f64,

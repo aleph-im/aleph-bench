@@ -12,3 +12,6 @@ path = "src/lib.rs"
 aleph-bench-harness = { path = "../harness" }
 anyhow.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

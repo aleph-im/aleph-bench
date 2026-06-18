@@ -24,6 +24,7 @@ struct Cli {
 enum Cmd {
     Run(RunArgs),
     Report(ReportArgs),
+    PrSummary(PrSummaryArgs),
 }
 
 #[derive(clap::Parser)]
@@ -32,6 +33,28 @@ struct ReportArgs {
     history: std::path::PathBuf,
     #[arg(long)]
     html_out: std::path::PathBuf,
+}
+
+#[derive(clap::Parser)]
+struct PrSummaryArgs {
+    /// Path to the baseline RunResult JSON file.
+    #[arg(long)]
+    baseline: PathBuf,
+    /// Path to the current RunResult JSON file.
+    #[arg(long)]
+    current: PathBuf,
+    /// Output path for the markdown summary.
+    #[arg(long)]
+    out: PathBuf,
+    /// Relative regression threshold in percent.
+    #[arg(long, default_value_t = 5.0)]
+    pct: f64,
+    /// Noise multiplier (k * MAD).
+    #[arg(long, default_value_t = 3.0)]
+    k: f64,
+    /// Exit with a non-zero code if the summary contains a REGRESSION.
+    #[arg(long, default_value_t = false)]
+    fail_on_regression: bool,
 }
 
 #[derive(Parser)]
@@ -71,7 +94,29 @@ async fn main() -> anyhow::Result<()> {
             println!("wrote {}", args.html_out.display());
             Ok(())
         }
+        Cmd::PrSummary(args) => pr_summary_cmd(args),
     }
+}
+
+fn pr_summary_cmd(args: PrSummaryArgs) -> anyhow::Result<()> {
+    let baseline_text = std::fs::read_to_string(&args.baseline)
+        .with_context(|| format!("reading baseline {}", args.baseline.display()))?;
+    let current_text = std::fs::read_to_string(&args.current)
+        .with_context(|| format!("reading current {}", args.current.display()))?;
+    let baseline: aleph_bench_harness::result::RunResult = serde_json::from_str(&baseline_text)
+        .with_context(|| format!("deserializing baseline {}", args.baseline.display()))?;
+    let current: aleph_bench_harness::result::RunResult = serde_json::from_str(&current_text)
+        .with_context(|| format!("deserializing current {}", args.current.display()))?;
+    let threshold = aleph_bench_report::regression::Threshold { pct: args.pct, k: args.k };
+    let md = aleph_bench_report::pr_summary(&baseline, &current, &threshold);
+    // Write the file before checking for regressions so CI can always read it.
+    std::fs::write(&args.out, &md)
+        .with_context(|| format!("writing summary to {}", args.out.display()))?;
+    print!("{md}");
+    if args.fail_on_regression && md.contains("REGRESSION") {
+        anyhow::bail!("regression(s) detected");
+    }
+    Ok(())
 }
 
 fn selected(names: &Option<String>) -> Vec<String> {
