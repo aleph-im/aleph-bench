@@ -1,0 +1,20 @@
+[package]
+name = "aleph-bench-testfake"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "aleph_bench_testfake"
+path = "src/lib.rs"
+
+[dependencies]
+aleph-bench-client = { path = "../client" }
+tonic.workspace = true
+tokio.workspace = true
+prost.workspace = true
+hyper-util.workspace = true
+tower.workspace = true
+anyhow.workspace = true
+tempfile.workspace = true
+tokio-stream = { version = "0.1", features = ["net"] }
