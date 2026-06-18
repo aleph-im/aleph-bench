@@ -40,6 +40,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "aleph-bench-orchestrator"
+version = "0.1.0"
+dependencies = [
+ "aleph-bench-client",
+ "aleph-bench-harness",
+ "anyhow",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "aleph-bench-scenarios"
+version = "0.1.0"
+dependencies = [
+ "aleph-bench-client",
+ "aleph-bench-harness",
+ "aleph-bench-testfake",
+ "anyhow",
+ "async-trait",
+ "tokio",
+ "tonic",
+]
+
+[[package]]
 name = "aleph-bench-testfake"
 version = "0.1.0"
 dependencies = [
