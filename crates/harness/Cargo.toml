@@ -1,0 +1,21 @@
+[package]
+name = "aleph-bench-harness"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "aleph_bench_harness"
+path = "src/lib.rs"
+
+[dependencies]
+aleph-bench-client = { path = "../client" }
+tokio.workspace = true
+anyhow.workspace = true
+async-trait.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true }
